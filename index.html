@@ -72,6 +72,7 @@
       text-align: center;
     }
 
+    /* Quick action mini buttons under timer */
     .mini-actions {
       position: fixed;
       top: 70px;
@@ -384,6 +385,7 @@
     .stat-box .lbl { font-size: 0.72rem; color: #64748b; font-weight: 700; }
     .stat-box .val { font-family: 'Orbitron', monospace; font-size: 1.15rem; font-weight: 900; color: #0f172a; }
 
+    /* Crash Banner */
     #crashBanner {
       position: fixed;
       top: 42%;
@@ -410,920 +412,1274 @@
   </style>
 </head>
 <body>
+  <audio id="song" loop></audio>
+  <script>
+        const song = document.getElementById('song');
+    song.src = 'song.mp3';
+    song.volume = 0.6;
+    function playSong() {
+      if (!song.paused) return;
+      song.play().catch(e => {
+        const d = document.createElement('div');
+        d.textContent = 'الأغنية ما خدمتش (' + e.name + ')، اضغط على الشاشة';
+        d.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:200;background:#000c;color:#fff;padding:6px 14px;border-radius:10px';
+        document.body.appendChild(d); setTimeout(() => d.remove(), 4000);
+      });
+    }
+    // retry on the next touch or key if the first try was blocked
+    for (const ev of ['pointerup', 'touchend', 'keydown']) addEventListener(ev, () => { if (!document.getElementById('forPita')) playSong(); });
+  </script>
+
+  <div id="forPita" style="position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;background:#081426">
+    <div style="max-width:440px;text-align:center;color:#fff;line-height:2.1;font-size:1.15rem">
+      <h2 style="color:#fbbf24;margin-bottom:12px">واش بيتا 👋</h2>
+      <p>هاذي اللعبة لي راني نخدم فيها باسمك.<br>سيي ومديلي رايك بصراح: واش عجبك، وواش لازم يتبدل؟ 🏍️</p>
+      <button onclick="playSong();this.closest('#forPita').remove()" style="margin-top:18px;font:900 1.2rem Cairo,sans-serif;padding:10px 46px;border:0;border-radius:99px;background:#ff6b00;color:#fff">نسيي</button>
+    </div>
+  </div>
+
+
   <canvas id="gameCanvas"></canvas>
 
   <!-- TOP-LEFT TIMER -->
   <div class="timer-badge">
     <div class="clock-circle">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-        <circle cx="12" cy="13" r="8" stroke="#334155" stroke-width="2.4"/>
-        <path d="M12 13V9M12 13L15.5 15" stroke="#334155" stroke-width="2.4" stroke-linecap="round"/>
-        <path d="M9.5 3.5H14.5M12 3.5V5.5" stroke="#334155" stroke-width="2.4" stroke-linecap="round"/>
+        <circle cx="12" cy="12" r="9" stroke="#334155" stroke-width="2.5"/>
+        <path d="M12 7V12L15.5 14" stroke="#334155" stroke-width="2.5" stroke-linecap="round"/>
       </svg>
     </div>
-    <div class="timer-text" id="timerDisplay">00:00.0</div>
+    <div class="timer-text" id="hudTimer">00 : 00</div>
   </div>
 
   <div class="mini-actions">
-    <button class="mini-btn" id="restartBtn" title="إعادة تشغيل">↻</button>
-    <button class="mini-btn" id="soundBtn" title="الصوت">🔊</button>
-    <button class="mini-btn" id="menuBtn" title="القائمة">☰</button>
+    <button class="mini-btn" id="btnCheckpoint" title="نقطة التفتيش (R)">🚩</button>
+    <button class="mini-btn" id="btnRestart" title="إعادة المرحلة">↻</button>
+    <button class="mini-btn" id="btnMute" title="الصوت">🔊</button>
+    <button class="mini-btn" id="btnMenu" title="القائمة">☰</button>
   </div>
 
-  <!-- TOP-RIGHT RPM TACHOMETER -->
+  <!-- TOP-RIGHT ANALOG RPM TACHOMETER WITH FLAMING SKULL -->
   <div class="tach-wrap">
-    <svg id="tachSvg" viewBox="0 0 200 200" width="100%" height="100%">
+    <svg viewBox="0 0 200 200" width="100%" height="100%">
       <defs>
-        <radialGradient id="bezelGrad" cx="50%" cy="40%" r="60%">
-          <stop offset="0%" stop-color="#334155"/>
-          <stop offset="75%" stop-color="#0f172a"/>
+        <radialGradient id="dialBg" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#27272a"/>
+          <stop offset="78%" stop-color="#0f172a"/>
           <stop offset="100%" stop-color="#020617"/>
         </radialGradient>
-        <radialGradient id="dialGrad" cx="50%" cy="55%" r="55%">
-          <stop offset="0%" stop-color="#1e293b"/>
-          <stop offset="85%" stop-color="#090d16"/>
-          <stop offset="100%" stop-color="#000000"/>
+        <radialGradient id="flameGlow" cx="50%" cy="55%" r="48%">
+          <stop offset="0%" stop-color="#fde047"/>
+          <stop offset="45%" stop-color="#f97316"/>
+          <stop offset="80%" stop-color="#b91c1c"/>
+          <stop offset="100%" stop-color="rgba(0,0,0,0)"/>
         </radialGradient>
       </defs>
-      <circle cx="100" cy="100" r="95" fill="url(#bezelGrad)" stroke="#475569" stroke-width="4"/>
-      <circle cx="100" cy="100" r="85" fill="url(#dialGrad)" stroke="#0f172a" stroke-width="3"/>
-      <g id="tachTicks"></g>
-      <text x="100" y="132" text-anchor="middle" fill="#cbd5e1" font-family="Orbitron, sans-serif" font-size="14" font-weight="900">RPM</text>
-      <text x="100" y="150" text-anchor="middle" fill="#64748b" font-family="Orbitron, sans-serif" font-size="9" font-weight="700">x1000</text>
-      <g id="tachNeedle" transform="rotate(-125 100 100)">
-        <polygon points="96,108 100,26 104,108" fill="#ef4444"/>
-        <circle cx="100" cy="100" r="12" fill="#1e293b" stroke="#94a3b8" stroke-width="2.5"/>
-        <circle cx="100" cy="100" r="5" fill="#ef4444"/>
+
+      <!-- Outer metallic bezel -->
+      <circle cx="100" cy="100" r="95" fill="url(#dialBg)" stroke="#94a3b8" stroke-width="5"/>
+      <circle cx="100" cy="100" r="88" fill="none" stroke="#1e293b" stroke-width="4"/>
+
+      <!-- Flaming skull backdrop -->
+      <circle cx="100" cy="102" r="56" fill="url(#flameGlow)" opacity="0.88"/>
+      <!-- Flame licks -->
+      <path d="M58 115 C48 82 65 55 78 65 C75 40 96 32 100 50 C108 28 128 38 124 64 C138 55 154 84 142 115 Z"
+            fill="#f97316" opacity="0.65"/>
+      <!-- Stylized Skull -->
+      <g opacity="0.9">
+        <path d="M74 96 C74 72 126 72 126 96 C126 110 118 116 116 126 L84 126 C82 116 74 110 74 96 Z" fill="#d6d3d1" stroke="#44403c" stroke-width="2.5"/>
+        <ellipse cx="89" cy="98" rx="9" ry="8" fill="#1c1917"/>
+        <ellipse cx="111" cy="98" rx="9" ry="8" fill="#1c1917"/>
+        <path d="M97 109 L100 103 L103 109 Z" fill="#1c1917"/>
+        <rect x="86" y="121" width="28" height="10" rx="3" fill="#e7e5e4" stroke="#44403c" stroke-width="1.8"/>
+        <line x1="93" y1="121" x2="93" y2="131" stroke="#44403c" stroke-width="1.6"/>
+        <line x1="100" y1="121" x2="100" y2="131" stroke="#44403c" stroke-width="1.6"/>
+        <line x1="107" y1="121" x2="107" y2="131" stroke="#44403c" stroke-width="1.6"/>
       </g>
+
+      <!-- Redline arc (7-9) -->
+      <path d="M 152 46 A 75 75 0 0 1 174 106" fill="none" stroke="#ef4444" stroke-width="7" stroke-linecap="round"/>
+
+      <!-- Dynamic ticks & numbers injected via JS -->
+      <g id="tachTicks"></g>
+
+      <!-- Needle -->
+      <g id="tachNeedle" transform="rotate(-130 100 100)">
+        <polygon points="97,104 100,20 103,104" fill="#ef4444" stroke="#7f1d1d" stroke-width="1"/>
+        <circle cx="100" cy="100" r="10" fill="#334155" stroke="#cbd5e1" stroke-width="2.5"/>
+      </g>
+
+      <!-- Digital Speed Badge (Cyan/Blue) -->
+      <circle cx="148" cy="134" r="30" fill="#0f172a" stroke="#475569" stroke-width="3"/>
+      <text id="hudSpeed" x="148" y="135" text-anchor="middle" fill="#22d3ee" font-family="Orbitron, monospace" font-size="20" font-weight="900">0</text>
+      <text x="148" y="150" text-anchor="middle" fill="#cbd5e1" font-family="sans-serif" font-size="9" font-weight="700">km/h</text>
+
+      <!-- Green Gear Indicator Circle -->
+      <circle cx="118" cy="158" r="14" fill="#16a34a" stroke="#dcfce7" stroke-width="2.5"/>
+      <text id="hudGear" x="118" y="164" text-anchor="middle" fill="#ffffff" font-family="Orbitron, monospace" font-size="15" font-weight="900">1</text>
     </svg>
   </div>
 
+  <!-- CRASH BANNER -->
+  <div id="crashBanner">💥 تحطّم!</div>
+
   <!-- BOTTOM-LEFT TILT BUTTONS -->
   <div class="tilt-controls">
-    <button class="tilt-btn" id="tiltLeftBtn" aria-label="إمالة يسار">
-      <svg viewBox="0 0 24 24"><path d="M15.4 5.6L9 12l6.4 6.4-2.1 2.1L4.8 12l8.5-8.5 2.1 2.1z"/></svg>
+    <button class="tilt-btn" id="btnTiltLeft" aria-label="إمالة للخلف">
+      <svg viewBox="0 0 24 24"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
     </button>
-    <button class="tilt-btn" id="tiltRightBtn" aria-label="إمالة يمين">
-      <svg viewBox="0 0 24 24"><path d="M8.6 18.4L15 12 8.6 5.6l2.1-2.1L19.2 12l-8.5 8.5-2.1-2.1z"/></svg>
+    <button class="tilt-btn" id="btnTiltRight" aria-label="إمالة للأمام">
+      <svg viewBox="0 0 24 24"><path d="M4 13h12.17l-5.59 5.59L12 20l8-8-8-8-1.41 1.41L16.17 11H4v2z"/></svg>
     </button>
   </div>
 
-  <!-- BOTTOM-RIGHT PEDALS -->
+  <!-- BOTTOM-RIGHT METALLIC PERFORATED PEDALS -->
   <div class="pedal-controls">
-    <button class="pedal brake-pedal" id="brakeBtn" aria-label="فرامل">
-      <svg viewBox="0 0 90 105" width="100%" height="100%">
+    <button id="btnNitro" class="tilt-btn" aria-label="نيترو" style="font-size:2rem">⚡</button>
+    <!-- Brake Pedal (shorter, wider) -->
+    <button class="pedal brake-pedal" id="btnBrake" aria-label="فرامل">
+      <svg viewBox="0 0 100 120" width="100%" height="100%">
         <defs>
-          <linearGradient id="brakeGrad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#f1f5f9"/>
-            <stop offset="45%" stop-color="#94a3b8"/>
-            <stop offset="100%" stop-color="#334155"/>
+          <linearGradient id="metalGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#f8fafc"/>
+            <stop offset="35%" stop-color="#cbd5e1"/>
+            <stop offset="70%" stop-color="#94a3b8"/>
+            <stop offset="100%" stop-color="#e2e8f0"/>
           </linearGradient>
         </defs>
-        <path d="M14 14 Q45 4 76 14 L84 82 Q45 96 6 82 Z" fill="url(#brakeGrad)" stroke="#1e293b" stroke-width="4"/>
-        <rect x="20" y="28" width="50" height="8" rx="4" fill="#1e293b" opacity="0.75"/>
-        <rect x="22" y="45" width="46" height="8" rx="4" fill="#1e293b" opacity="0.75"/>
-        <rect x="24" y="62" width="42" height="8" rx="4" fill="#1e293b" opacity="0.75"/>
+        <path d="M18 14 C22 6 78 6 82 14 L92 98 C93 108 84 114 74 114 L26 114 C16 114 7 108 8 98 Z"
+              fill="url(#metalGrad)" stroke="#334155" stroke-width="4"/>
+        <!-- Grip holes -->
+        <g fill="#0f172a">
+          <circle cx="30" cy="30" r="6"/><circle cx="50" cy="30" r="6"/><circle cx="70" cy="30" r="6"/>
+          <circle cx="26" cy="54" r="6"/><circle cx="50" cy="54" r="6"/><circle cx="74" cy="54" r="6"/>
+          <circle cx="24" cy="78" r="6"/><circle cx="50" cy="78" r="6"/><circle cx="76" cy="78" r="6"/>
+          <circle cx="30" cy="99" r="5.5"/><circle cx="70" cy="99" r="5.5"/>
+        </g>
       </svg>
     </button>
 
-    <button class="pedal gas-pedal" id="gasBtn" aria-label="بنزين">
-      <svg viewBox="0 0 78 180" width="100%" height="100%">
+    <!-- Gas/Accelerator Pedal (taller, angled) -->
+    <button class="pedal gas-pedal" id="btnGas" aria-label="بنزين">
+      <svg viewBox="0 0 90 210" width="100%" height="100%">
         <defs>
-          <linearGradient id="gasGrad" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#cbd5e1"/>
-            <stop offset="35%" stop-color="#f8fafc"/>
-            <stop offset="75%" stop-color="#64748b"/>
-            <stop offset="100%" stop-color="#1e293b"/>
+          <linearGradient id="metalGrad2" x1="0" y1="0" x2="1" y2="0.8">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="40%" stop-color="#cbd5e1"/>
+            <stop offset="80%" stop-color="#64748b"/>
+            <stop offset="100%" stop-color="#e2e8f0"/>
           </linearGradient>
         </defs>
-        <rect x="10" y="8" width="58" height="162" rx="14" fill="url(#gasGrad)" stroke="#0f172a" stroke-width="4"/>
-        <g fill="#0f172a" opacity="0.55">
-          <circle cx="24" cy="34" r="4"/><circle cx="39" cy="34" r="4"/><circle cx="54" cy="34" r="4"/>
-          <circle cx="24" cy="56" r="4"/><circle cx="39" cy="56" r="4"/><circle cx="54" cy="56" r="4"/>
-          <circle cx="24" cy="78" r="4"/><circle cx="39" cy="78" r="4"/><circle cx="54" cy="78" r="4"/>
-          <circle cx="24" cy="100" r="4"/><circle cx="39" cy="100" r="4"/><circle cx="54" cy="100" r="4"/>
-          <circle cx="24" cy="122" r="4"/><circle cx="39" cy="122" r="4"/><circle cx="54" cy="122" r="4"/>
-          <circle cx="24" cy="144" r="4"/><circle cx="39" cy="144" r="4"/><circle cx="54" cy="144" r="4"/>
+        <path d="M30 8 C34 4 64 4 68 10 L84 192 C85 200 78 205 70 205 L18 205 C10 205 6 198 10 190 L22 145 Z"
+              fill="url(#metalGrad2)" stroke="#334155" stroke-width="4"/>
+        <!-- Rows of grip dots -->
+        <g fill="#0f172a">
+          <circle cx="38" cy="24" r="4.5"/><circle cx="52" cy="24" r="4.5"/><circle cx="64" cy="24" r="4.5"/>
+          <circle cx="37" cy="42" r="4.5"/><circle cx="51" cy="42" r="4.5"/><circle cx="65" cy="42" r="4.5"/>
+          <circle cx="36" cy="60" r="4.5"/><circle cx="50" cy="60" r="4.5"/><circle cx="66" cy="60" r="4.5"/>
+          <circle cx="35" cy="78" r="4.5"/><circle cx="50" cy="78" r="4.5"/><circle cx="67" cy="78" r="4.5"/>
+          <circle cx="34" cy="96" r="4.5"/><circle cx="50" cy="96" r="4.5"/><circle cx="68" cy="96" r="4.5"/>
+          <circle cx="33" cy="114" r="4.5"/><circle cx="50" cy="114" r="4.5"/><circle cx="69" cy="114" r="4.5"/>
+          <circle cx="32" cy="132" r="4.5"/><circle cx="50" cy="132" r="4.5"/><circle cx="70" cy="132" r="4.5"/>
+          <circle cx="31" cy="150" r="4.5"/><circle cx="50" cy="150" r="4.5"/><circle cx="71" cy="150" r="4.5"/>
+          <circle cx="30" cy="168" r="4.5"/><circle cx="50" cy="168" r="4.5"/><circle cx="72" cy="168" r="4.5"/>
+          <circle cx="29" cy="186" r="4.5"/><circle cx="50" cy="186" r="4.5"/><circle cx="72" cy="186" r="4.5"/>
         </g>
       </svg>
     </button>
   </div>
 
-  <!-- CRASH BANNER -->
-  <div id="crashBanner">💥 تحطم!</div>
-
-  <!-- START / STAGE SELECT OVERLAY -->
+  <!-- START SCREEN -->
   <div class="overlay" id="startOverlay">
     <div class="card">
       <div class="game-title">PITA 117 MOTO</div>
-      <div class="game-sub">سباق موتوكروس الشاطئ — قفزات، شقلبات، وتحدي الوقت</div>
+      <div class="game-sub">سباق الشاطئ الرملي • Beach Motocross</div>
 
-      <div class="stage-grid">
+      <div class="stage-grid" id="stageGrid">
         <button class="stage-btn active" data-stage="0">
           <span class="ico">🏖️</span>
-          الشاطئ
+          الشاطئ المشمس
         </button>
         <button class="stage-btn" data-stage="1">
-          <span class="ico">🌴</span>
-          الواحة
+          <span class="ico">🌅</span>
+          شاطئ الغروب
         </button>
         <button class="stage-btn" data-stage="2">
-          <span class="ico">🌅</span>
-          الغروب
+          <span class="ico">🏝️</span>
+          الكثبان الاستوائية
         </button>
       </div>
 
-      <button class="btn-play" id="startBtn">انطلق الآن</button>
+      <button class="btn-play" id="btnStart">انطلقي الآن!</button>
 
       <div class="hint-line">
-        الكيبورد: <strong>W / ↑ / D</strong> بنزين • <strong>S / ↓</strong> فرامل • <strong>A / ←</strong> إمالة يسار • <strong>D / →</strong> إمالة يمين • <strong>R</strong> إعادة
+        الكيبورد: <b>W / ↑</b> بنزين • <b>S / ↓</b> فرامل • <b>A / ←</b> <b>D / →</b> شقلبات • <b>Shift</b> نيترو • <b>R</b> نقطة تفتيش
       </div>
     </div>
   </div>
 
-  <!-- FINISH / GAME OVER OVERLAY -->
-  <div class="overlay hidden" id="endOverlay">
+  <!-- FINISH SCREEN -->
+  <div class="overlay hidden" id="finishOverlay">
     <div class="card">
-      <div class="game-title" id="endTitle">🏁 انتهى السباق!</div>
-      <div class="game-sub" id="endSub">أداء رائع على الرمال</div>
+      <div class="game-title" style="font-size:2rem;">🏁 خط النهاية!</div>
+      <div class="game-sub" id="finishStageName">الشاطئ المشمس</div>
 
       <div class="stats-row">
         <div class="stat-box">
           <div class="lbl">الوقت</div>
-          <div class="val" id="endTime">00:00.0</div>
+          <div class="val" id="finishTime">00:00</div>
         </div>
         <div class="stat-box">
           <div class="lbl">الشقلبات</div>
-          <div class="val" id="endFlips">0</div>
+          <div class="val" id="finishFlips">0</div>
         </div>
         <div class="stat-box">
-          <div class="lbl">النجوم</div>
-          <div class="val" id="endStars">⭐⭐⭐</div>
+          <div class="lbl">الأفضل</div>
+          <div class="val" id="finishBest">--:--</div>
         </div>
       </div>
 
-      <button class="btn-play" id="retryBtn">إعادة المحاولة</button>
+      <button class="btn-play" id="btnNextStage">المرحلة التالية</button>
       <div class="btn-row">
-        <button class="btn-alt" id="nextStageBtn">المرحلة التالية</button>
-        <button class="btn-alt" id="backMenuBtn">القائمة</button>
+        <button class="btn-alt" id="btnReplay">إعادة</button>
+        <button class="btn-alt" id="btnBackMenu">القائمة</button>
       </div>
     </div>
   </div>
 
   <script>
-    // ============ BUILD TACHOMETER TICKS ============
-    (function buildTach() {
-      const g = document.getElementById('tachTicks');
-      const startDeg = -125;
-      const endDeg = 125;
-      const maxRpm = 12;
-      for (let i = 0; i <= maxRpm; i++) {
-        const t = i / maxRpm;
-        const deg = startDeg + t * (endDeg - startDeg);
-        const rad = (deg - 90) * Math.PI / 180;
-        const isRed = i >= 10;
-        const rOuter = 78;
-        const rInner = i % 2 === 0 ? 63 : 70;
-        const x1 = 100 + Math.cos(rad) * rInner;
-        const y1 = 100 + Math.sin(rad) * rInner;
-        const x2 = 100 + Math.cos(rad) * rOuter;
-        const y2 = 100 + Math.sin(rad) * rOuter;
+    (() => {
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+
+      // Build tachometer ticks (0..9)
+      const tachTicks = document.getElementById('tachTicks');
+      for (let i = 0; i <= 9; i++) {
+        const angleDeg = -130 + (i / 9) * 260;
+        const rad = (angleDeg - 90) * Math.PI / 180;
+        const x1 = 100 + Math.cos(rad) * 78;
+        const y1 = 100 + Math.sin(rad) * 78;
+        const x2 = 100 + Math.cos(rad) * 66;
+        const y2 = 100 + Math.sin(rad) * 66;
+        const tx = 100 + Math.cos(rad) * 53;
+        const ty = 100 + Math.sin(rad) * 53 + 5;
 
         const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
         line.setAttribute('x1', x1); line.setAttribute('y1', y1);
         line.setAttribute('x2', x2); line.setAttribute('y2', y2);
-        line.setAttribute('stroke', isRed ? '#ef4444' : '#f8fafc');
-        line.setAttribute('stroke-width', i % 2 === 0 ? '3.5' : '2');
-        line.setAttribute('stroke-linecap', 'round');
-        g.appendChild(line);
+        line.setAttribute('stroke', i >= 7 ? '#ef4444' : '#f8fafc');
+        line.setAttribute('stroke-width', '3');
+        tachTicks.appendChild(line);
 
-        if (i % 2 === 0) {
-          const rTxt = 51;
-          const tx = 100 + Math.cos(rad) * rTxt;
-          const ty = 100 + Math.sin(rad) * rTxt + 4;
-          const txt = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-          txt.setAttribute('x', tx);
-          txt.setAttribute('y', ty);
-          txt.setAttribute('text-anchor', 'middle');
-          txt.setAttribute('fill', isRed ? '#f87171' : '#e2e8f0');
-          txt.setAttribute('font-family', 'Orbitron, sans-serif');
-          txt.setAttribute('font-size', '12');
-          txt.setAttribute('font-weight', '900');
-          txt.textContent = i;
-          g.appendChild(txt);
+        const text = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        text.setAttribute('x', tx); text.setAttribute('y', ty);
+        text.setAttribute('text-anchor', 'middle');
+        text.setAttribute('fill', i >= 7 ? '#fca5a5' : '#f8fafc');
+        text.setAttribute('font-size', '14');
+        text.setAttribute('font-weight', '900');
+        text.setAttribute('font-family', 'Orbitron, monospace');
+        text.textContent = i;
+        tachTicks.appendChild(text);
+      }
+
+      // DOM refs
+      const hudTimer = document.getElementById('hudTimer');
+      const hudSpeed = document.getElementById('hudSpeed');
+      const hudGear = document.getElementById('hudGear');
+      const tachNeedle = document.getElementById('tachNeedle');
+      const crashBanner = document.getElementById('crashBanner');
+      const startOverlay = document.getElementById('startOverlay');
+      const finishOverlay = document.getElementById('finishOverlay');
+
+      let width = window.innerWidth;
+      let height = window.innerHeight;
+
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        canvas.style.width = width + 'px';
+        canvas.style.height = height + 'px';
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      window.addEventListener('resize', resizeCanvas);
+      resizeCanvas();
+
+      // ============================
+      // Web Audio API Sound Engine
+      // ============================
+      const AudioSys = {
+        ctx: null,
+        muted: false,
+        osc: null,
+        gain: null,
+        init() {
+          if (this.ctx) return;
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          this.ctx = new AC();
+          this.osc = this.ctx.createOscillator();
+          this.gain = this.ctx.createGain();
+          this.osc.type = 'sawtooth';
+          this.osc.frequency.value = 55;
+          this.gain.gain.value = 0;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.value = 320;
+          this.osc.connect(filter);
+          filter.connect(this.gain);
+          this.gain.connect(this.ctx.destination);
+          this.osc.start();
+        },
+        resume() {
+          if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+        },
+        engine(rpm01, active, gas) {
+          if (!this.ctx || !this.gain || !this.osc) return;
+          const now = this.ctx.currentTime;
+          if (this.muted || !active) {
+            this.gain.gain.setTargetAtTime(0, now, 0.08);
+            return;
+          }
+          const freq = 48 + rpm01 * 155 + (gas ? 20 : 0);
+          const vol = gas ? 0.065 : 0.024;
+          this.osc.frequency.setTargetAtTime(freq, now, 0.05);
+          this.gain.gain.setTargetAtTime(vol, now, 0.06);
+        },
+        tone(f, d, type = 'triangle', v = 0.12, endF = null) {
+          if (this.muted || !this.ctx) return;
+          const now = this.ctx.currentTime;
+          const o = this.ctx.createOscillator();
+          const g = this.ctx.createGain();
+          o.type = type;
+          o.frequency.setValueAtTime(f, now);
+          if (endF) o.frequency.exponentialRampToValueAtTime(Math.max(20, endF), now + d);
+          g.gain.setValueAtTime(v, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + d);
+          o.connect(g);
+          g.connect(this.ctx.destination);
+          o.start(now);
+          o.stop(now + d);
+        },
+        flip() {
+          this.tone(540, 0.14, 'triangle', 0.14, 920);
+          setTimeout(() => this.tone(820, 0.18, 'triangle', 0.12, 1240), 90);
+        },
+        crash() {
+          this.tone(135, 0.34, 'sawtooth', 0.18, 30);
+        },
+        checkpoint() {
+          this.tone(440, 0.12, 'sine', 0.12, 660);
+          setTimeout(() => this.tone(660, 0.18, 'sine', 0.12, 880), 90);
+        },
+        finish() {
+          [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, 0.22, 'triangle', 0.12), i * 100));
         }
-      }
-    })();
+      };
 
-    // ============ WEB AUDIO ENGINE ============
-    const AudioEngine = (() => {
-      let ctx = null, osc1 = null, osc2 = null, gain = null, enabled = true;
-      function init() {
-        if (ctx) return;
-        const AC = window.AudioContext || window.webkitAudioContext;
-        ctx = new AC();
-        osc1 = ctx.createOscillator();
-        osc2 = ctx.createOscillator();
-        gain = ctx.createGain();
-        osc1.type = 'sawtooth';
-        osc2.type = 'triangle';
-        osc1.frequency.value = 55;
-        osc2.frequency.value = 110;
-        gain.gain.value = 0.0001;
-        osc1.connect(gain);
-        osc2.connect(gain);
-        gain.connect(ctx.destination);
-        osc1.start();
-        osc2.start();
-      }
-      function updateEngine(rpmRatio, active) {
-        if (!ctx || !enabled) return;
-        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
-        const now = ctx.currentTime;
-        const baseFreq = 48 + rpmRatio * 145;
-        osc1.frequency.setTargetAtTime(baseFreq, now, 0.05);
-        osc2.frequency.setTargetAtTime(baseFreq * 1.98, now, 0.05);
-        const targetGain = active ? (0.025 + rpmRatio * 0.055) : 0.004;
-        gain.gain.setTargetAtTime(targetGain, now, 0.08);
-      }
-      function playCrash() {
-        if (!ctx || !enabled) return;
-        const now = ctx.currentTime;
-        const o = ctx.createOscillator();
-        const g = ctx.createGain();
-        o.type = 'square';
-        o.frequency.setValueAtTime(140, now);
-        o.frequency.exponentialRampToValueAtTime(28, now + 0.35);
-        g.gain.setValueAtTime(0.14, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
-        o.connect(g); g.connect(ctx.destination);
-        o.start(now); o.stop(now + 0.37);
-      }
-      function playFlip() {
-        if (!ctx || !enabled) return;
-        const now = ctx.currentTime;
-        const o = ctx.createOscillator();
-        const g = ctx.createGain();
-        o.type = 'sine';
-        o.frequency.setValueAtTime(520, now);
-        o.frequency.exponentialRampToValueAtTime(980, now + 0.16);
-        g.gain.setValueAtTime(0.08, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
-        o.connect(g); g.connect(ctx.destination);
-        o.start(now); o.stop(now + 0.19);
-      }
-      function toggle() {
-        enabled = !enabled;
-        if (gain && ctx) gain.gain.setTargetAtTime(enabled ? 0.02 : 0.0001, ctx.currentTime, 0.05);
-        return enabled;
-      }
-      return { init, updateEngine, playCrash, playFlip, toggle };
-    })();
+      // ============================
+      // Stages (Bright Beach Default)
+      // ============================
+      const STAGES = [
+        {
+          name: 'الشاطئ المشمس',
+          skyTop: '#6ec6f5',
+          skyMid: '#b9e8fc',
+          skyBottom: '#f2fbff',
+          sunColor: '#fff7c2',
+          oceanTop: '#168aad',
+          oceanBot: '#38b6d9',
+          sandTop: '#f5d26a',
+          sandMid: '#e8b44c',
+          sandDeep: '#c88e33',
+          sandStroke: '#8d5b1a',
+          length: 5600,
+          terrain(x) {
+            if (x < 340) return 400;
+            const t = x - 340;
+            return 400
+              + Math.sin(t * 0.0038) * 58
+              + Math.sin(t * 0.0092) * 28
+              - Math.max(0, Math.sin(t * 0.0028 - 0.6)) * 45;
+          },
+          checkpoints: [1950, 3650]
+        },
+        {
+          name: 'شاطئ الغروب',
+          skyTop: '#f97316',
+          skyMid: '#fb923c',
+          skyBottom: '#fde68a',
+          sunColor: '#fef08a',
+          oceanTop: '#0369a1',
+          oceanBot: '#0284c7',
+          sandTop: '#fbbf24',
+          sandMid: '#d97706',
+          sandDeep: '#92400e',
+          sandStroke: '#78350f',
+          length: 6200,
+          terrain(x) {
+            if (x < 340) return 400;
+            const t = x - 340;
+            return 400
+              + Math.sin(t * 0.0046) * 76
+              + Math.cos(t * 0.0105) * 34;
+          },
+          checkpoints: [2100, 4100]
+        },
+        {
+          name: 'الكثبان الاستوائية',
+          skyTop: '#38bdf8',
+          skyMid: '#7dd3fc',
+          skyBottom: '#e0f2fe',
+          sunColor: '#fef9c3',
+          oceanTop: '#0d9488',
+          oceanBot: '#2dd4bf',
+          sandTop: '#fde047',
+          sandMid: '#eab308',
+          sandDeep: '#a16207',
+          sandStroke: '#713f12',
+          length: 6800,
+          terrain(x) {
+            if (x < 340) return 400;
+            const t = x - 340;
+            return 400
+              + Math.sin(t * 0.0054) * 92
+              + Math.sin(t * 0.012) * 38
+              - Math.abs(Math.sin(t * 0.0024)) * 55;
+          },
+          checkpoints: [2250, 4450]
+        }
+      ];
 
-    // ============ STAGES CONFIGURATION ============
-    const STAGES = [
-      {
-        name: 'الشاطئ',
-        skyTop: '#2998d6',
-        skyMid: '#68c5ed',
-        skyBot: '#d9f2fc',
-        seaTop: '#0ea5e9',
-        seaBot: '#0369a1',
-        sandTop: '#f6df9e',
-        sandMid: '#e8be6b',
-        sandBot: '#c7923e',
-        hillColor: '#e7c57c',
-        length: 9600,
-        seed: 117
-      },
-      {
-        name: 'الواحة',
-        skyTop: '#0284c7',
-        skyMid: '#38bdf8',
-        skyBot: '#fef08a',
-        seaTop: '#06b6d4',
-        seaBot: '#0e7490',
-        sandTop: '#f3d286',
-        sandMid: '#dfa852',
-        sandBot: '#b57b2c',
-        hillColor: '#d4b36a',
-        length: 11200,
-        seed: 303
-      },
-      {
-        name: 'الغروب',
-        skyTop: '#312e81',
-        skyMid: '#f97316',
-        skyBot: '#fde047',
-        seaTop: '#c2410c',
-        seaBot: '#431407',
-        sandTop: '#eab676',
-        sandMid: '#c87d4b',
-        sandBot: '#7c3f24',
-        hillColor: '#a85d3c',
-        length: 12600,
-        seed: 707
-      }
-    ];
-
-    // ============ CANVAS & TERRAIN ============
-    const canvas = document.getElementById('gameCanvas');
-    const ctx = canvas.getContext('2d');
-
-    function resize() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = window.innerWidth * dpr;
-      canvas.height = window.innerHeight * dpr;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    }
-    window.addEventListener('resize', resize);
-    resize();
-
-    function terrainHeight(x, stageIdx = 0) {
-      const st = STAGES[stageIdx];
-      const s = st.seed * 0.013;
-      if (x < 450) return 0; // flat launch strip
-      if (x > st.length - 400) return Math.sin((x - (st.length - 400)) * 0.004) * 18;
-
-      let h = 0;
-      h += Math.sin(x * 0.0032 + s) * 95;
-      h += Math.sin(x * 0.0078 + s * 2.1) * 52;
-      h += Math.cos(x * 0.016 - s * 1.4) * 24;
-
-      // Iconic motocross tabletops & kickers
-      const rampPeriod = 1550;
-      const localX = ((x - 750) % rampPeriod + rampPeriod) % rampPeriod;
-      if (localX < 280) {
-        const t = localX / 280;
-        h -= Math.sin(t * Math.PI) * 125;
-      }
-      // Steep kicker lip before big dune
-      if (localX > 720 && localX < 880) {
-        const t = (localX - 720) / 160;
-        h -= Math.pow(t, 2.2) * 110;
-      }
-      return h;
-    }
-
-    function terrainSlope(x, stageIdx) {
-      const dx = 4;
-      return (terrainHeight(x + dx, stageIdx) - terrainHeight(x - dx, stageIdx)) / (2 * dx);
-    }
-
-    // ============ INPUT STATE ============
-    const input = { gas: false, brake: false, left: false, right: false };
-
-    function bindHold(el, key) {
-      const on = (e) => { e.preventDefault(); input[key] = true; el.classList.add('active'); AudioEngine.init(); };
-      const off = (e) => { e.preventDefault(); input[key] = false; el.classList.remove('active'); };
-      el.addEventListener('pointerdown', on);
-      window.addEventListener('pointerup', off);
-      window.addEventListener('pointercancel', off);
-      el.addEventListener('contextmenu', e => e.preventDefault());
-    }
-    bindHold(document.getElementById('gasBtn'), 'gas');
-    bindHold(document.getElementById('brakeBtn'), 'brake');
-    bindHold(document.getElementById('tiltLeftBtn'), 'left');
-    bindHold(document.getElementById('tiltRightBtn'), 'right');
-
-    window.addEventListener('keydown', (e) => {
-      AudioEngine.init();
-      const k = e.key.toLowerCase();
-      if (k === 'w' || k === 'arrowup') { input.gas = true; document.getElementById('gasBtn').classList.add('active'); }
-      if (k === 's' || k === 'arrowdown') { input.brake = true; document.getElementById('brakeBtn').classList.add('active'); }
-      if (k === 'a' || k === 'arrowleft') { input.left = true; document.getElementById('tiltLeftBtn').classList.add('active'); }
-      if (k === 'd' || k === 'arrowright') { input.right = true; document.getElementById('tiltRightBtn').classList.add('active'); }
-      if (k === 'r') resetRace();
-    });
-
-    window.addEventListener('keyup', (e) => {
-      const k = e.key.toLowerCase();
-      if (k === 'w' || k === 'arrowup') { input.gas = false; document.getElementById('gasBtn').classList.remove('active'); }
-      if (k === 's' || k === 'arrowdown') { input.brake = false; document.getElementById('brakeBtn').classList.remove('active'); }
-      if (k === 'a' || k === 'arrowleft') { input.left = false; document.getElementById('tiltLeftBtn').classList.remove('active'); }
-      if (k === 'd' || k === 'arrowright') { input.right = false; document.getElementById('tiltRightBtn').classList.remove('active'); }
-    });
-
-    // ============ GAME STATE ============
-    let currentStage = 0;
-    let gameState = 'menu'; // menu | playing | crashed | finished
-    let elapsed = 0;
-    let crashTimer = 0;
-    let flipsCount = 0;
-    let accumulatedAngle = 0;
-    let rpm = 1.2;
-    let particles = [];
-    let floatingTexts = [];
-    let palms = [];
-
-    const bike = {
-      x: 180,
-      y: 0,
-      vx: 0,
-      vy: 0,
-      angle: 0,
-      angVel: 0,
-      grounded: false,
-      wheelSpin: 0,
-      suspOffset: 0
-    };
-
-    function generatePalms(stageIdx) {
-      palms = [];
-      const st = STAGES[stageIdx];
-      for (let x = 260; x < st.length; x += 420 + ((x * 73) % 340)) {
-        palms.push({
-          x,
-          scale: 0.72 + ((x * 19) % 45) / 100,
-          lean: (((x * 31) % 20) - 10) * 0.015,
-          layer: (x % 2 === 0) ? 0 : 1
-        });
-      }
-    }
-
-    function resetRace() {
-      bike.x = 180;
-      bike.y = terrainHeight(180, currentStage) - 42;
-      bike.vx = 0;
-      bike.vy = 0;
-      bike.angle = 0;
-      bike.angVel = 0;
-      bike.grounded = true;
-      bike.wheelSpin = 0;
-      bike.suspOffset = 0;
-      elapsed = 0;
-      flipsCount = 0;
-      accumulatedAngle = 0;
-      rpm = 1.2;
-      particles = [];
-      floatingTexts = [];
-      gameState = 'playing';
-      document.getElementById('crashBanner').classList.remove('show');
-      document.getElementById('startOverlay').classList.add('hidden');
-      document.getElementById('endOverlay').classList.add('hidden');
-    }
-
-    function spawnSand(x, y, count, speedScale = 1) {
-      for (let i = 0; i < count; i++) {
-        particles.push({
-          x,
-          y,
-          vx: (-1.5 - Math.random() * 4.5) * speedScale,
-          vy: (-1.2 - Math.random() * 4.2) * speedScale,
-          r: 2.5 + Math.random() * 5.5,
-          life: 1,
-          decay: 0.02 + Math.random() * 0.03,
-          color: Math.random() > 0.35 ? '#f5d78e' : '#fff7dc'
-        });
-      }
-    }
-
-    function addPopup(text, x, y) {
-      floatingTexts.push({ text, x, y, life: 1 });
-    }
-
-    function triggerCrash() {
-      if (gameState !== 'playing') return;
-      gameState = 'crashed';
-      crashTimer = 1.15;
-      AudioEngine.playCrash();
-      spawnSand(bike.x, bike.y, 26, 1.5);
-      document.getElementById('crashBanner').classList.add('show');
-    }
-
-    function finishRace() {
-      if (gameState !== 'playing') return;
-      gameState = 'finished';
-      const st = STAGES[currentStage];
-      const targetTime = st.length / 680;
-      let stars = '⭐';
-      if (elapsed <= targetTime * 1.15) stars = '⭐⭐⭐';
-      else if (elapsed <= targetTime * 1.45) stars = '⭐⭐';
-
-      document.getElementById('endTitle').textContent = '🏁 عبرت خط النهاية!';
-      document.getElementById('endSub').textContent = `مرحلة ${st.name} — ممتاز!`;
-      document.getElementById('endTime').textContent = formatTime(elapsed);
-      document.getElementById('endFlips').textContent = flipsCount;
-      document.getElementById('endStars').textContent = stars;
-      document.getElementById('endOverlay').classList.remove('hidden');
-    }
-
-    function formatTime(sec) {
-      const mins = Math.floor(sec / 60);
-      const rem = sec % 60;
-      return `${String(mins).padStart(2, '0')}:${rem.toFixed(1).padStart(4, '0')}`;
-    }
-
-    // ============ UI WIRING ============
-    document.querySelectorAll('.stage-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.stage-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        currentStage = Number(btn.dataset.stage);
-        generatePalms(currentStage);
+      [['جسر العاصفة', 1, 7200, 0.0050, 85], ['الطريق القديم', 0, 7800, 0.0042, 110], ['سباق 117', 2, 8600, 0.0058, 105]].forEach(([name, base, length, f, amp]) => {
+        STAGES.push({ ...STAGES[base], name, length, checkpoints: [Math.round(length * 0.33), Math.round(length * 0.66)],
+          terrain(x) { if (x < 340) return 400; const t = x - 340; return 400 + Math.min(1, t / 500) * (Math.sin(t * f) * amp + Math.sin(t * f * 2.3) * 30); } });
       });
-    });
 
-    document.getElementById('startBtn').addEventListener('click', () => {
-      AudioEngine.init();
-      generatePalms(currentStage);
-      resetRace();
-    });
+      // ============================
+      // State
+      // ============================
+      let stageIndex = 0;
+      let gameState = 'menu'; // menu | playing | crashed | finished
+      let elapsedTime = 0;
+      let flips = 0;
+      let crashTimer = 0;
+      let finishX = 5600;
+      let checkpoints = [];
+      let props = [];
+      let rocks = [];
+      let dirtParticles = [];
+      let floatingTexts = [];
+      let activeCheckpoint = { x: 180, y: 340 };
+      let animClock = 0;
 
-    document.getElementById('retryBtn').addEventListener('click', resetRace);
-    document.getElementById('restartBtn').addEventListener('click', resetRace);
-    document.getElementById('nextStageBtn').addEventListener('click', () => {
-      currentStage = (currentStage + 1) % STAGES.length;
-      document.querySelectorAll('.stage-btn').forEach((b, i) => b.classList.toggle('active', i === currentStage));
-      generatePalms(currentStage);
-      resetRace();
-    });
-    document.getElementById('menuBtn').addEventListener('click', () => {
-      gameState = 'menu';
-      document.getElementById('startOverlay').classList.remove('hidden');
-    });
-    document.getElementById('backMenuBtn').addEventListener('click', () => {
-      gameState = 'menu';
-      document.getElementById('endOverlay').classList.add('hidden');
-      document.getElementById('startOverlay').classList.remove('hidden');
-    });
-    document.getElementById('soundBtn').addEventListener('click', (e) => {
-      const on = AudioEngine.toggle();
-      e.currentTarget.textContent = on ? '🔊' : '🔇';
-    });
+      const input = { gas: false, brake: false, left: false, right: false, nitro: false };
 
-    // ============ PHYSICS LOOP ============
-    let lastTime = performance.now();
-    generatePalms(currentStage);
-    bike.y = terrainHeight(bike.x, currentStage) - 42;
+      const bike = {
+        x: 180, y: 340,
+        vx: 0, vy: 0,
+        angle: 0, angVel: 0,
+        grounded: false, rearGrounded: false, frontGrounded: false,
+        wheelRot: 0,
+        airRotAccum: 0, pendingFlips: 0, lastAngle: 0,
+        boostTimer: 0, nitro: 0.5
+      };
+      let shells = [], rec = [], ghost = null;
+      const readGhost = i => { try { return JSON.parse(localStorage.getItem('pita117_ghost_' + i)); } catch (e) { return null; } };
 
-    function update(dt) {
-      const st = STAGES[currentStage];
+      const camera = { x: 0, y: 0, shake: 0 };
 
-      if (gameState === 'playing') {
-        elapsed += dt;
+      function getTerrainY(x) {
+        return STAGES[stageIndex].terrain(x);
+      }
 
-        // Throttle & Braking
-        const accel = 880;
-        const maxSpeed = 890;
-        if (input.gas) {
-          bike.vx += (bike.grounded ? accel : accel * 0.22) * dt;
-          rpm += (11.6 - rpm) * Math.min(1, dt * 8);
-        } else if (input.brake) {
-          bike.vx *= Math.pow(0.18, dt);
-          rpm += (1.5 - rpm) * Math.min(1, dt * 9);
-        } else {
-          bike.vx *= Math.pow(0.68, dt);
-          rpm += (1.35 - rpm) * Math.min(1, dt * 5);
+      function getTerrainSlope(x) {
+        return Math.atan2(getTerrainY(x + 6) - getTerrainY(x - 6), 12);
+      }
+
+      function buildStageDecor() {
+        const st = STAGES[stageIndex];
+        props = [];
+        rocks = [];
+        for (let x = 220; x < st.length; x += 260) {
+          const jitter = Math.sin(x * 0.17) * 55;
+          const px = x + jitter;
+          const kind = Math.abs(Math.floor(x / 260)) % 3; // 0: yellow umbrella, 1: blue/yellow umbrella + chair, 2: red/white chair
+          props.push({ x: px, y: getTerrainY(px) - 8, kind });
+        }
+        for (let x = 100; x < st.length; x += 75) {
+          rocks.push({
+            x: x + Math.sin(x * 1.3) * 28,
+            yOff: 18 + (Math.abs(Math.sin(x * 0.7)) * 45),
+            r: 4 + (Math.abs(Math.cos(x * 0.9)) * 7)
+          });
+        }
+      }
+
+      const STORY = [
+        ['انطفأ ضوء المنارة', 'بيتا فتاة من قرية ساحلية، تقود دراجة أبيها القديمة ذات الرقم 117. انطفأت المنارة اليوم، والعاصفة تقترب، والصيادون ما زالوا في البحر، وأبوها معهم. قال لها العم صالح: «المصباح الجديد في الميناء. اذهبي وأحضريه!»'],
+        ['سباق مع الغروب', 'المصباح في حقيبتها، لكن الشمس توشك أن تغيب. الطريق الطويل مقطوع، ولم يبقَ سوى طريق الشاطئ. تذكرت بيتا كلام أبيها: «لا تخافي من القفزة، بل خافي أن تتوقفي في منتصفها».'],
+        ['الصعود الأخير', 'المنارة فوق الكثبان، وأضواء القوارب تلوح من بعيد قريبةً من الصخور. إن وصلت في الوقت المناسب، عاد الجميع إلى بيوتهم.']
+        ,['بعد العاصفة', 'هدأ البحر، لكن العاصفة قطعت جسر القرية، والمرضى ينتظرون الدواء. قال العم صالح: «لا أحد يعبر الكثبان أسرع منكِ».'],
+        ['دفتر أبيها', 'وجدت بيتا دفترًا قديمًا يكشف سر الرقم 117: إنه رقم سباق لم يكمله أبوها قط. الدفتر يشير إلى طريق قديم على الساحل.'],
+        ['سباق 117', 'يوم السباق الكبير. اصطف المتسابقون، وأبوها يلوّح لها من بين الجمهور. حان وقت إنهاء ما بدأه.']
+      ];
+      const ENDS = ['أخذت المصباح من الميناء!', 'قطعت الشاطئ قبل حلول الظلام!', 'أضاءت المنارة، وعاد أبوها سالمًا. وقال لها: «لقد قدتِها أفضل مني يا ابنتي».', 'وصل الدواء إلى المرضى!', 'وصلت إلى آخر الطريق القديم!', 'فازت بيتا بالسباق، ورفع أبوها الرقم 117 عاليًا!'];
+      const seen = [];
+      function showStory(i) {
+        if (seen[i]) return;
+        seen[i] = true; gameState = 'story';
+        const d = document.createElement('div');
+        d.style.cssText = 'position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:rgba(8,20,38,.88);color:#fff;text-align:center';
+        const h = document.createElement('h2'), t = document.createElement('p'), b = document.createElement('button');
+        h.textContent = STORY[i][0]; h.style.color = '#fbbf24';
+        t.textContent = STORY[i][1]; t.style.cssText = 'max-width:520px;line-height:2;font-size:1.05rem';
+        b.textContent = 'انطلقي'; b.style.cssText = 'font:900 1.2rem Cairo,sans-serif;padding:10px 46px;border:0;border-radius:99px;background:#ff6b00;color:#fff';
+        b.onclick = () => { d.remove(); gameState = 'playing'; };
+        d.append(h, t, b); document.body.appendChild(d);
+      }
+
+      function loadStage(idx, keepCP = false) {
+        stageIndex = idx;
+        const st = STAGES[idx];
+        finishX = st.length;
+        if (!keepCP) {
+          elapsedTime = 0;
+          flips = 0;
+          activeCheckpoint = { x: 180, y: getTerrainY(180) - 52 };
+          checkpoints = st.checkpoints.map(cx => ({ x: cx, y: getTerrainY(cx), active: false }));
+          buildStageDecor();
+          bike.nitro = 0.5; rec = []; ghost = readGhost(idx); shells = [];
+          for (let x = 800; x < st.length - 300; x += 520) shells.push({ x, y: getTerrainY(x) - 75 - (shells.length % 3) * 30, got: false });
+        }
+        bike.x = activeCheckpoint.x;
+        bike.y = activeCheckpoint.y;
+        bike.vx = 0; bike.vy = 0;
+        bike.angle = getTerrainSlope(bike.x);
+        bike.angVel = 0;
+        bike.wheelRot = 0;
+        bike.airRotAccum = 0;
+        bike.pendingFlips = 0;
+        bike.lastAngle = bike.angle;
+        bike.boostTimer = 0; airT = 0;
+        if (!keepCP) rivals = race ? [500, 545, 590].map((speed, i) => ({ x: 180, v: 0, rot: 0, done: null, speed: speed + idx * 4 })) : [];
+        camera.x = bike.x - width * 0.3;
+        camera.y = bike.y - height * 0.62;
+        camera.shake = 0;
+        dirtParticles = [];
+        floatingTexts = [];
+        crashBanner.classList.remove('show');
+        gameState = 'playing';
+        if (!keepCP) showStory(idx);
+      }
+
+      function spawnDirtClumps(x, y, vx, count) {
+        for (let i = 0; i < count; i++) {
+          const isClump = Math.random() < 0.55;
+          dirtParticles.push({
+            x, y,
+            vx: -vx * (0.2 + Math.random() * 0.3) - 60 - Math.random() * 140,
+            vy: -90 - Math.random() * 190,
+            size: isClump ? (5 + Math.random() * 7) : (10 + Math.random() * 12),
+            life: isClump ? 0.65 : 0.45,
+            maxLife: isClump ? 0.65 : 0.45,
+            clump: isClump,
+            color: isClump ? (Math.random() < 0.5 ? '#5c4028' : '#3d2b1f') : 'rgba(130, 108, 86, 0.55)'
+          });
+        }
+      }
+
+      function addFloatText(x, y, text, color = '#fff') {
+        floatingTexts.push({ x, y, text, color, life: 1.0, maxLife: 1.0 });
+      }
+
+      function formatTimer(sec) {
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return `${String(m).padStart(2, '0')} : ${String(s).padStart(2, '0')}`;
+      }
+
+      function triggerCrash(x, y) {
+        if (gameState !== 'playing') return;
+        gameState = 'crashed';
+        crashTimer = 0.85;
+        camera.shake = 12;
+        AudioSys.crash();
+        crashBanner.classList.add('show');
+        spawnDirtClumps(x, y, 220, 20);
+      }
+
+      function stars() { const t = elapsedTime * 500 / finishX; return t < 1.1 ? 3 : t < 1.4 ? 2 : 1; }
+
+      function triggerFinish() {
+        if (gameState !== 'playing') return;
+        save.coins += 100; save.open = Math.max(save.open, Math.min(STAGES.length, stageIndex + 2)); persist();
+        gameState = 'finished';
+        AudioSys.finish();
+        const key = `pita117_best_${stageIndex}`;
+        let prev = 999999;
+        try { prev = parseFloat(localStorage.getItem(key) || '999999'); } catch (e) {}
+        const best = Math.min(prev, elapsedTime);
+        try {
+          localStorage.setItem(key, best.toFixed(2));
+          if (elapsedTime < prev || !readGhost(stageIndex)) localStorage.setItem('pita117_ghost_' + stageIndex, JSON.stringify(rec));
+        } catch (e) {}
+
+        document.getElementById('finishStageName').textContent = ENDS[stageIndex] + ' ' + '★'.repeat(stars()) + '☆'.repeat(3 - stars());
+        if (rivals.length) {
+          const rank = 1 + rivals.filter(r => r.done !== null).length, prize = [300, 150, 75, 0][rank - 1];
+          save.coins += prize; persist();
+          document.getElementById('finishStageName').textContent = 'المركز ' + rank + ' من 4، والجائزة 🪙 ' + prize;
+        }
+        document.getElementById('finishTime').textContent = formatTimer(elapsedTime);
+        document.getElementById('finishFlips').textContent = flips;
+        document.getElementById('finishBest').textContent = formatTimer(best);
+        document.getElementById('btnNextStage').style.display = stageIndex < STAGES.length - 1 ? 'block' : 'none';
+        finishOverlay.classList.remove('hidden');
+      }
+
+      // ============================
+      // Controls
+      // ============================
+      window.addEventListener('keydown', (e) => {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
+        AudioSys.init(); AudioSys.resume();
+        const k = e.key.toLowerCase();
+        if (k === 'w' || e.key === 'ArrowUp') { input.gas = true; document.getElementById('btnGas').classList.add('active'); }
+        if (k === 's' || e.key === 'ArrowDown') { input.brake = true; document.getElementById('btnBrake').classList.add('active'); }
+        if (k === 'a' || e.key === 'ArrowLeft') { input.left = true; document.getElementById('btnTiltLeft').classList.add('active'); }
+        if (k === 'd' || e.key === 'ArrowRight') { input.right = true; document.getElementById('btnTiltRight').classList.add('active'); }
+        if (e.key === 'Shift') input.nitro = true;
+        if (k === 'r' && (gameState === 'playing' || gameState === 'crashed')) loadStage(stageIndex, true);
+      });
+
+      window.addEventListener('keyup', (e) => {
+        const k = e.key.toLowerCase();
+        if (k === 'w' || e.key === 'ArrowUp') { input.gas = false; document.getElementById('btnGas').classList.remove('active'); }
+        if (k === 's' || e.key === 'ArrowDown') { input.brake = false; document.getElementById('btnBrake').classList.remove('active'); }
+        if (k === 'a' || e.key === 'ArrowLeft') { input.left = false; document.getElementById('btnTiltLeft').classList.remove('active'); }
+        if (k === 'd' || e.key === 'ArrowRight') { input.right = false; document.getElementById('btnTiltRight').classList.remove('active'); }
+        if (e.key === 'Shift') input.nitro = false;
+      });
+
+      function bindControl(id, prop) {
+        const el = document.getElementById(id);
+        const on = (e) => {
+          e.preventDefault();
+          AudioSys.init(); AudioSys.resume();
+          input[prop] = true;
+          el.classList.add('active');
+        };
+        const off = (e) => {
+          e.preventDefault();
+          input[prop] = false;
+          el.classList.remove('active');
+        };
+        el.addEventListener('touchstart', on, { passive: false });
+        el.addEventListener('touchend', off, { passive: false });
+        el.addEventListener('touchcancel', off, { passive: false });
+        el.addEventListener('mousedown', on);
+        el.addEventListener('mouseup', off);
+        el.addEventListener('mouseleave', off);
+      }
+
+      bindControl('btnGas', 'gas');
+      bindControl('btnNitro', 'nitro');
+      bindControl('btnBrake', 'brake');
+      bindControl('btnTiltLeft', 'left');
+      bindControl('btnTiltRight', 'right');
+
+      document.querySelectorAll('.stage-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.stage-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          stageIndex = Number(btn.dataset.stage);
+        });
+      });
+
+      document.getElementById('btnStart').addEventListener('click', () => {
+        AudioSys.init(); AudioSys.resume();
+        startOverlay.classList.add('hidden');
+        finishOverlay.classList.add('hidden');
+        loadStage(stageIndex, false);
+      });
+      document.getElementById('btnNextStage').addEventListener('click', () => {
+        finishOverlay.classList.add('hidden');
+        loadStage(Math.min(stageIndex + 1, STAGES.length - 1), false);
+      });
+      document.getElementById('btnReplay').addEventListener('click', () => {
+        finishOverlay.classList.add('hidden');
+        loadStage(stageIndex, false);
+      });
+      document.getElementById('btnBackMenu').addEventListener('click', () => {
+        finishOverlay.classList.add('hidden');
+        startOverlay.classList.remove('hidden'); buildMenu();
+        gameState = 'menu';
+      });
+      document.getElementById('btnCheckpoint').addEventListener('click', () => {
+        if (gameState === 'playing' || gameState === 'crashed') loadStage(stageIndex, true);
+      });
+      document.getElementById('btnRestart').addEventListener('click', () => {
+        if (gameState === 'playing' || gameState === 'crashed') loadStage(stageIndex, false);
+      });
+      document.getElementById('btnMenu').addEventListener('click', () => {
+        finishOverlay.classList.add('hidden');
+        startOverlay.classList.remove('hidden'); buildMenu();
+        gameState = 'menu';
+      });
+      document.getElementById('btnMute').addEventListener('click', (e) => {
+        AudioSys.muted = !AudioSys.muted;
+        document.getElementById('song').muted = AudioSys.muted;
+        e.currentTarget.textContent = AudioSys.muted ? '🔇' : '🔊';
+      });
+
+      // ============================
+      // Physics Loop
+      // ============================
+      const GRAVITY = 940;
+      const WHEEL_BASE = 42;
+      const WHEEL_R = 24;
+
+      function normalizeAngle(a) {
+        while (a > Math.PI) a -= Math.PI * 2;
+        while (a < -Math.PI) a += Math.PI * 2;
+        return a;
+      }
+
+      function update(dt) {
+        animClock += dt;
+
+        if (gameState === 'crashed') {
+          crashTimer -= dt;
+          if (crashTimer <= 0) loadStage(stageIndex, true);
+          updateParticles(dt);
+          AudioSys.engine(0, false, false);
+          return;
         }
 
-        // Slope gravity component
-        const slope = terrainSlope(bike.x, currentStage);
-        if (bike.grounded) {
-          bike.vx += Math.sin(Math.atan(slope)) * 620 * dt;
+        if (gameState !== 'playing') {
+          updateParticles(dt);
+          AudioSys.engine(0, false, false);
+          return;
         }
-        bike.vx = Math.max(-140, Math.min(maxSpeed, bike.vx));
 
-        // Gravity & vertical motion
-        bike.vy += 1180 * dt;
-        bike.x += bike.vx * dt;
-        bike.y += bike.vy * dt;
+        elapsedTime += dt;
+        moveRivals(dt);
+        if (bike.boostTimer > 0) bike.boostTimer -= dt;
 
-        const groundY = terrainHeight(bike.x, currentStage) - 42;
-        const groundAngle = Math.atan(slope);
-
-        if (bike.y >= groundY) {
-          const impactVy = bike.vy;
-          bike.y = groundY;
-          bike.vy = 0;
-
-          // Check landing angle for crash
-          let normAngle = ((bike.angle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-          if (normAngle > Math.PI) normAngle -= Math.PI * 2;
-          const diff = Math.abs(normAngle - groundAngle);
-
-          if (!bike.grounded && impactVy > 260 && diff > 1.25) {
-            triggerCrash();
-          } else {
-            bike.grounded = true;
-            bike.angle += (groundAngle - bike.angle) * Math.min(1, dt * 16);
-            bike.angVel = 0;
-            bike.suspOffset = Math.min(12, impactVy * 0.025);
-            if (Math.abs(bike.vx) > 120) {
-              spawnSand(bike.x - 28, groundY + 38, 2, Math.min(1.8, Math.abs(bike.vx) / 380));
+        const boosting = input.nitro && bike.nitro > 0;
+        if (boosting) bike.nitro = Math.max(0, bike.nitro - dt * 0.5);
+        while (rec.length < elapsedTime * 20) rec.push([Math.round(bike.x), Math.round(bike.y), +bike.angle.toFixed(2), +bike.wheelRot.toFixed(1)]);
+        for (const sh of shells) if (!sh.got && Math.hypot(sh.x - bike.x, sh.y - bike.y) < 75) {
+          sh.got = true; bike.nitro = Math.min(1, bike.nitro + 0.15); AudioSys.checkpoint(); addFloatText(sh.x, sh.y - 30, '+NITRO', '#22d3ee');
+        }
+        const gas = input.gas || boosting || bike.boostTimer > 0;
+        const mdl = BIKES[save.bike] || BIKES[0];
+        const maxSpd = ((boosting || bike.boostTimer > 0) ? 840 : 650) * mdl.speed;
+        const h = dt / 4;
+        for (let step = 0; step < 4; step++) {
+          let ax = 0, ay = GRAVITY, torque = 0;
+          const cos = Math.cos(bike.angle), sin = Math.sin(bike.angle);
+          for (const side of [-1, 1]) {
+            const rx = side * WHEEL_BASE * cos - 14 * sin, ry = side * WHEEL_BASE * sin + 14 * cos;
+            const wx = bike.x + rx, wy = bike.y + ry;
+            const slope = getTerrainSlope(wx), nx = Math.sin(slope), ny = -Math.cos(slope);
+            const comp = WHEEL_R - (getTerrainY(wx) - wy) * Math.cos(slope);
+            const vn = (bike.vx - bike.angVel * ry) * nx + (bike.vy + bike.angVel * rx) * ny;
+            let f = comp > 0 ? Math.max(0, 55 * comp - 9 * vn) : 0;
+            if (comp > 15) {
+              // suspension bottomed out
+              bike.x += nx * (comp - 15); bike.y += ny * (comp - 15);
+              const vc = bike.vx * nx + bike.vy * ny;
+              if (vc < 0) { bike.vx -= nx * vc; bike.vy -= ny * vc; }
+              f += 250;
             }
+            let fx = nx * f, fy = ny * f;
+            if (side < 0 && comp > 0 && gas) {
+              const push = ((boosting || bike.boostTimer > 0) ? 900 : 700) * mdl.power;
+              fx += Math.cos(slope) * push; fy += Math.sin(slope) * push;
+              torque -= 1.4 * 1600;   // wheelie under throttle
+            }
+            ax += fx; ay += fy; torque += rx * ny * f - ry * nx * f;
+            bike[side < 0 ? 'compR' : 'compF'] = Math.max(0, Math.min(15, comp));
+            bike[side < 0 ? 'rearGrounded' : 'frontGrounded'] = comp > 0;
+          }
+          bike.grounded = bike.rearGrounded || bike.frontGrounded;
+          if (bike.grounded) {
+            const s0 = getTerrainSlope(bike.x), tx = Math.cos(s0), ty = Math.sin(s0);
+            const vt = bike.vx * tx + bike.vy * ty;
+            let a = -vt * (gas ? 0.3 : 0.55);
+            if (input.brake) a -= vt > 20 ? 900 : vt > -180 ? 320 : 0;
+            ax += tx * a; ay += ty * a;
+          }
+          bike.vx += ax * h; bike.vy += ay * h;
+          const tilt = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+          bike.angVel += (torque / 1600 + tilt * (bike.grounded ? 6 : 10) * mdl.tilt) * h;
+          if (!tilt && !bike.grounded) bike.angVel *= Math.pow(0.6, h);
+          bike.angVel = Math.max(-6.6, Math.min(6.6, bike.angVel));
+          const spd = Math.hypot(bike.vx, bike.vy);
+          if (spd > maxSpd) { bike.vx *= maxSpd / spd; bike.vy *= maxSpd / spd; }
+          bike.x += bike.vx * h; bike.y += bike.vy * h; bike.angle += bike.angVel * h;
+        }
+        if (gas && bike.rearGrounded && Math.random() < 0.7) spawnDirtClumps(bike.x - 58, bike.y + 34, bike.vx, 2);
+        bike.wheelRot += bike.vx * dt / WHEEL_R;
+
+        if (bike.x < 50) { bike.x = 50; bike.vx = Math.max(0, bike.vx); }
+
+        if (!bike.grounded) airT += dt;
+        else {
+          if (airT > 0.45) { const c = Math.round(airT * 20); save.coins += c; persist(); addFloatText(bike.x, bike.y - 120, '+' + c + ' 🪙', '#fde047'); }
+          airT = 0;
+        }
+
+        // Flip detection
+        const dA = bike.angle - bike.lastAngle;
+        bike.lastAngle = bike.angle;
+        if (!bike.grounded) {
+          bike.airRotAccum += dA;
+          if (Math.abs(bike.airRotAccum) >= Math.PI * 1.72) {
+            bike.pendingFlips++;
+            bike.airRotAccum -= Math.sign(bike.airRotAccum) * Math.PI * 2;
           }
         } else {
-          bike.grounded = false;
-          // Air tilt controls
-          const tiltTorque = 11.5;
-          if (input.left) bike.angVel -= tiltTorque * dt;
-          if (input.right) bike.angVel += tiltTorque * dt;
-          bike.angVel *= Math.pow(0.28, dt);
-          bike.angle += bike.angVel * dt;
-          accumulatedAngle += bike.angVel * dt;
+          if (bike.pendingFlips > 0) {
+            flips += bike.pendingFlips;
+            save.coins += 50 * bike.pendingFlips; persist();
+            bike.boostTimer = 1.6;
+            bike.nitro = Math.min(1, bike.nitro + 0.4 * bike.pendingFlips);
+            AudioSys.flip();
+            addFloatText(bike.x, bike.y - 95, `+${bike.pendingFlips} FLIP!`, '#fde047');
+            bike.pendingFlips = 0;
+          }
+          bike.airRotAccum = 0;
+        }
 
-          if (Math.abs(accumulatedAngle) >= Math.PI * 1.85) {
-            flipsCount++;
-            accumulatedAngle = 0;
-            AudioEngine.playFlip();
-            addPopup('🔥 شقلبة!', bike.x, bike.y - 60);
+        // Head crash check
+        const headX = bike.x + Math.sin(bike.angle) * 62;
+        const headY = bike.y - Math.cos(bike.angle) * 62;
+        if (headY >= getTerrainY(headX) - 6) {
+          triggerCrash(headX, headY);
+          return;
+        }
+
+        // Checkpoints
+        for (const cp of checkpoints) {
+          if (!cp.active && bike.x >= cp.x) {
+            cp.active = true;
+            activeCheckpoint = { x: cp.x, y: cp.y - 52 };
+            AudioSys.checkpoint();
+            addFloatText(cp.x, cp.y - 110, '🚩 نقطة تفتيش!', '#4ade80');
           }
         }
 
-        bike.suspOffset *= Math.pow(0.05, dt);
-        bike.wheelSpin += (bike.vx * dt) / 18;
-        AudioEngine.updateEngine(Math.min(1, Math.max(0, (rpm - 1) / 10.5)), input.gas || bike.vx > 60);
-
-        if (bike.x >= st.length - 120) {
-          finishRace();
+        if (bike.x >= finishX) {
+          triggerFinish();
+          return;
         }
-      } else if (gameState === 'crashed') {
-        crashTimer -= dt;
-        bike.vx *= Math.pow(0.08, dt);
-        bike.vy += 900 * dt;
-        bike.y = Math.min(terrainHeight(bike.x, currentStage) - 34, bike.y + bike.vy * dt);
-        rpm += (0.8 - rpm) * dt * 6;
-        AudioEngine.updateEngine(0.05, false);
-        if (crashTimer <= 0) {
-          resetRace();
+
+        // Camera follow
+        camera.x += (bike.x - width * 0.36 + bike.vx * 0.14 - camera.x) * Math.min(1, dt * 7);
+        camera.y += (bike.y - height * 0.62 - camera.y) * Math.min(1, dt * 5);
+
+        updateParticles(dt);
+
+        // Update HUD
+        const kmh = Math.round(Math.abs(bike.vx) * 0.185);
+        const gear = Math.min(5, Math.max(1, Math.floor(kmh / 24) + 1));
+        const rpm01 = Math.min(1, ((kmh % 26) / 26) * 0.65 + (input.gas ? 0.32 : 0.08));
+        const needleDeg = -130 + rpm01 * 260;
+
+        hudTimer.textContent = formatTimer(elapsedTime);
+        hudSpeed.textContent = kmh;
+        hudGear.textContent = gear;
+        tachNeedle.setAttribute('transform', `rotate(${needleDeg.toFixed(1)} 100 100)`);
+        AudioSys.engine(rpm01, true, input.gas);
+      }
+
+      function updateParticles(dt) {
+        if (camera.shake > 0) camera.shake = Math.max(0, camera.shake - dt * 24);
+        for (let i = dirtParticles.length - 1; i >= 0; i--) {
+          const p = dirtParticles[i];
+          p.life -= dt;
+          if (p.life <= 0) { dirtParticles.splice(i, 1); continue; }
+          p.vy += (p.clump ? 680 : 120) * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
         }
-      } else {
-        AudioEngine.updateEngine(0.08, false);
+        for (let i = floatingTexts.length - 1; i >= 0; i--) {
+          const ft = floatingTexts[i];
+          ft.life -= dt;
+          ft.y -= 44 * dt;
+          if (ft.life <= 0) floatingTexts.splice(i, 1);
+        }
       }
 
-      // Particles
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i];
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vy += 0.22;
-        p.life -= p.decay;
-        if (p.life <= 0) particles.splice(i, 1);
-      }
+      // ============================
+      // Drawing (Bright Beach Style)
+      // ============================
+      function draw() {
+        const st = STAGES[stageIndex];
 
-      // Floating texts
-      for (let i = floatingTexts.length - 1; i >= 0; i--) {
-        const f = floatingTexts[i];
-        f.y -= 1.1;
-        f.life -= dt * 1.1;
-        if (f.life <= 0) floatingTexts.splice(i, 1);
-      }
+        // 1. Bright sunny sky
+        const sky = ctx.createLinearGradient(0, 0, 0, height * 0.42);
+        sky.addColorStop(0, st.skyTop);
+        sky.addColorStop(0.6, st.skyMid);
+        sky.addColorStop(1, st.skyBottom);
+        ctx.fillStyle = sky;
+        ctx.fillRect(0, 0, width, height);
 
-      // HUD sync
-      document.getElementById('timerDisplay').textContent = formatTime(elapsed);
-      const rpmNorm = Math.min(1, Math.max(0, rpm / 12));
-      const needleDeg = -125 + rpmNorm * 250;
-      document.getElementById('tachNeedle').setAttribute('transform', `rotate(${needleDeg.toFixed(1)} 100 100)`);
-    }
-
-    function drawPalm(x, baseY, scale, lean) {
-      ctx.save();
-      ctx.translate(x, baseY);
-      ctx.scale(scale, scale);
-
-      // Trunk segments
-      ctx.strokeStyle = '#8b5a2b';
-      ctx.lineWidth = 11;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.quadraticCurveTo(lean * 90, -75, lean * 140, -145);
-      ctx.stroke();
-
-      // Fronds
-      ctx.translate(lean * 140, -145);
-      const angles = [-2.6, -2.0, -1.2, -0.4, 0.35, 2.9];
-      angles.forEach((a, idx) => {
-        ctx.save();
-        ctx.rotate(a);
-        ctx.fillStyle = idx % 2 === 0 ? '#16a34a' : '#22c55e';
+        // Soft glowing sun
+        ctx.fillStyle = st.sunColor;
+        ctx.shadowColor = st.sunColor;
+        ctx.shadowBlur = 55;
         ctx.beginPath();
-        ctx.ellipse(36, 0, 38, 9, 0, 0, Math.PI * 2);
+        ctx.arc(width * 0.52, height * 0.08, 64, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+
+        // 2. Vibrant Ocean with animated wave crests
+        const oceanY = height * 0.28;
+        const oceanH = height * 0.5;
+        const sea = ctx.createLinearGradient(0, oceanY, 0, oceanY + oceanH);
+        sea.addColorStop(0, st.oceanTop);
+        sea.addColorStop(1, st.oceanBot);
+        ctx.fillStyle = sea;
+        ctx.fillRect(0, oceanY, width, oceanH);
+
+        // Animated white wave crests
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        for (let i = 0; i < 6; i++) {
+          const wx = ((i * 340 - camera.x * 0.12 + animClock * (18 + i * 3)) % (width + 400)) - 200;
+          const wy = oceanY + 34 + (i % 3) * 42;
+          ctx.beginPath();
+          ctx.ellipse(wx, wy, 75 + (i % 2) * 35, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Camera transform
+        const sx = camera.shake ? (Math.random() - 0.5) * camera.shake : 0;
+        const sy = camera.shake ? (Math.random() - 0.5) * camera.shake : 0;
+        ctx.save();
+        ctx.translate(-camera.x + sx, -camera.y + sy);
+
+        // 3. Beach props behind terrain edge
+        for (const pr of props) {
+          if (pr.x < camera.x - 160 || pr.x > camera.x + width + 160) continue;
+          drawBeachProp(pr.x, pr.y, pr.kind);
+        }
+
+        // 4. Sandy beach terrain
+        drawBeachTerrain(st);
+
+        // Checkpoints & Finish flag
+        for (const cp of checkpoints) drawCheckpoint(cp);
+        drawFinishGate(finishX, getTerrainY(finishX));
+
+        // 5. Dirt clumps & dust particles
+        for (const p of dirtParticles) {
+          ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          if (p.clump) {
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(30,20,10,0.45)';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          } else {
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.globalAlpha = 1;
+
+        for (const sh of shells) {
+          if (sh.got) continue;
+          ctx.save(); ctx.translate(sh.x, sh.y + Math.sin(animClock * 4 + sh.x) * 4);
+          ctx.fillStyle = '#ffe4e6'; ctx.strokeStyle = '#e11d48'; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(0, 12); ctx.arc(0, 0, 15, Math.PI * 0.95, Math.PI * 2.05); ctx.closePath(); ctx.fill(); ctx.stroke();
+          for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(0, 12); ctx.lineTo(k * 6, -12 + Math.abs(k) * 3); ctx.stroke(); }
+          ctx.restore();
+        }
+        const gh = gameState === 'playing' && ghost && ghost[Math.floor(elapsedTime * 20)];
+        if (gh) {
+          const keep = { x: bike.x, y: bike.y, angle: bike.angle, wheelRot: bike.wheelRot };
+          Object.assign(bike, { x: gh[0], y: gh[1], angle: gh[2], wheelRot: gh[3] });
+          ctx.save(); ctx.globalAlpha = 0.3; drawMotocrossBikeAndRider(); ctx.restore();
+          Object.assign(bike, keep);
+        }
+
+        drawRivals();
+
+        // 6. Detailed Cartoon Orange Motocross Bike & Rider
+        if (gameState !== 'crashed') {
+          drawMotocrossBikeAndRider();
+        }
+
+        // Floating Texts
+        ctx.textAlign = 'center';
+        ctx.font = '900 28px Orbitron, Cairo, sans-serif';
+        for (const ft of floatingTexts) {
+          ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+          ctx.fillStyle = ft.color;
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 4;
+          ctx.strokeText(ft.text, ft.x, ft.y);
+          ctx.fillText(ft.text, ft.x, ft.y);
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.restore();
+
+        if (gameState !== 'menu') {
+          ctx.fillStyle = 'rgba(15,23,42,0.6)'; ctx.fillRect(14, 114, 126, 14);
+          ctx.fillStyle = '#22d3ee'; ctx.fillRect(17, 117, 120 * bike.nitro, 8);
+          if (rivals.length) {
+            ctx.font = '900 24px Cairo, sans-serif'; ctx.textAlign = 'left'; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 4;
+            const label = 'المركز ' + place() + ' / 4'; ctx.strokeText(label, 14, 158); ctx.fillText(label, 14, 158);
+          }
+        }
+      }
+
+      function drawBeachProp(x, y, kind) {
+        ctx.save();
+        ctx.translate(x, y);
+        if (kind === 0) {
+          // Yellow umbrella + red/white striped beach chair
+          drawBeachChair(-42, 4, '#ef4444', '#ffffff');
+          drawUmbrella(0, 0, '#facc15', '#f59e0b', -0.14);
+        } else if (kind === 1) {
+          // Blue-and-yellow striped umbrella + orange/yellow chair
+          drawUmbrella(0, 0, '#facc15', '#0284c7', 0.12);
+          drawBeachChair(44, 6, '#f97316', '#fde047');
+        } else {
+          drawBeachChair(0, 4, '#ef4444', '#ffffff');
+        }
+        ctx.restore();
+      }
+
+      function drawUmbrella(x, y, c1, c2, tilt) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(tilt);
+        // Pole
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(-3, -108, 6, 112);
+        // Canopy panels
+        ctx.beginPath();
+        ctx.arc(0, -108, 64, Math.PI, 0, false);
+        ctx.closePath();
+        ctx.fillStyle = c1;
+        ctx.fill();
+        ctx.strokeStyle = '#b45309';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Stripes
+        ctx.fillStyle = c2;
+        ctx.beginPath();
+        ctx.moveTo(0, -172);
+        ctx.quadraticCurveTo(-24, -140, -28, -108);
+        ctx.lineTo(28, -108);
+        ctx.quadraticCurveTo(24, -140, 0, -172);
         ctx.fill();
         ctx.restore();
-      });
-      ctx.restore();
-    }
+      }
 
-    function drawBike() {
-      ctx.save();
-      ctx.translate(bike.x, bike.y + bike.suspOffset);
-      ctx.rotate(bike.angle);
-
-      const wheelRadius = 21;
-      const rearX = -34;
-      const frontX = 36;
-      const wheelY = 20;
-
-      // Rear & Front wheels
-      [rearX, frontX].forEach(wx => {
+      function drawBeachChair(x, y, c1, c2) {
         ctx.save();
-        ctx.translate(wx, wheelY);
-        ctx.rotate(bike.wheelSpin);
-        ctx.fillStyle = '#1e293b';
+        ctx.translate(x, y);
+        ctx.strokeStyle = '#78350f';
+        ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.arc(0, 0, wheelRadius, 0, Math.PI * 2);
+        ctx.moveTo(-22, 10); ctx.lineTo(14, -46);
+        ctx.moveTo(22, 10); ctx.lineTo(-10, -12);
+        ctx.stroke();
+        // Striped fabric
+        ctx.fillStyle = c1;
+        ctx.beginPath();
+        ctx.moveTo(-18, -12); ctx.lineTo(8, -48); ctx.lineTo(26, -42); ctx.lineTo(0, -6);
+        ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = '#64748b';
+        ctx.strokeStyle = c2;
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.arc(0, 0, wheelRadius * 0.58, 0, Math.PI * 2);
+        ctx.moveTo(-10, -22); ctx.lineTo(16, -34);
+        ctx.moveTo(-2, -12); ctx.lineTo(22, -24);
         ctx.stroke();
-        ctx.strokeStyle = '#cbd5e1';
-        ctx.lineWidth = 1.8;
-        for (let i = 0; i < 4; i++) {
-          const ang = (i * Math.PI) / 4;
+        ctx.restore();
+      }
+
+      function drawBeachTerrain(st) {
+        const startX = Math.floor((camera.x - 80) / 16) * 16;
+        const endX = camera.x + width + 120;
+
+        // Deep sand body
+        const grad = ctx.createLinearGradient(0, camera.y, 0, camera.y + height + 300);
+        grad.addColorStop(0, st.sandTop);
+        grad.addColorStop(0.55, st.sandMid);
+        grad.addColorStop(1, st.sandDeep);
+
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(startX, camera.y + height + 400);
+        for (let x = startX; x <= endX; x += 16) ctx.lineTo(x, getTerrainY(x));
+        ctx.lineTo(endX, camera.y + height + 400);
+        ctx.closePath();
+        ctx.fill();
+
+        // Layered sand stripe (darker edge)
+        ctx.strokeStyle = st.sandStroke;
+        ctx.lineWidth = 6;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        for (let x = startX; x <= endX; x += 16) {
+          const y = getTerrainY(x) + 12;
+          if (x === startX) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Bright golden top crust
+        ctx.strokeStyle = st.sandTop;
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        for (let x = startX; x <= endX; x += 16) {
+          const y = getTerrainY(x);
+          if (x === startX) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Scattered small rocks
+        for (const r of rocks) {
+          if (r.x < startX || r.x > endX) continue;
+          const ry = getTerrainY(r.x) + r.yOff;
+          ctx.fillStyle = '#a16207';
+          ctx.globalAlpha = 0.55;
           ctx.beginPath();
-          ctx.moveTo(Math.cos(ang) * -wheelRadius * 0.58, Math.sin(ang) * -wheelRadius * 0.58);
-          ctx.lineTo(Math.cos(ang) * wheelRadius * 0.58, Math.sin(ang) * wheelRadius * 0.58);
-          ctx.stroke();
+          ctx.ellipse(r.x, ry, r.r * 1.25, r.r * 0.8, 0.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      function drawCheckpoint(cp) {
+        ctx.save();
+        ctx.translate(cp.x, cp.y);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-4, -90, 8, 90);
+        ctx.fillStyle = cp.active ? '#22c55e' : '#f59e0b';
+        ctx.beginPath();
+        ctx.moveTo(4, -90); ctx.lineTo(48, -74); ctx.lineTo(4, -58);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function drawFinishGate(x, y) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.fillStyle = '#f8fafc';
+        ctx.fillRect(-5, -145, 10, 145);
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < 4; c++) {
+            ctx.fillStyle = (r + c) % 2 === 0 ? '#0f172a' : '#fff';
+            ctx.fillRect(5 + c * 15, -145 + r * 15, 15, 15);
+          }
         }
         ctx.restore();
-      });
-
-      // Exhaust pipe
-      ctx.strokeStyle = '#94a3b8';
-      ctx.lineWidth = 6;
-      ctx.beginPath();
-      ctx.moveTo(-46, 12);
-      ctx.lineTo(-4, 14);
-      ctx.stroke();
-
-      // Chassis & Orange Fairing
-      ctx.fillStyle = '#ea580c';
-      ctx.beginPath();
-      ctx.moveTo(-36, 8);
-      ctx.lineTo(-8, -14);
-      ctx.lineTo(28, -18);
-      ctx.lineTo(44, -2);
-      ctx.lineTo(14, 14);
-      ctx.lineTo(-22, 15);
-      ctx.closePath();
-      ctx.fill();
-
-      // Number plate "117"
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(10, -14, 20, 12);
-      ctx.fillStyle = '#0f172a';
-      ctx.font = '900 8px Orbitron, sans-serif';
-      ctx.fillText('117', 11, -5);
-
-      // Rider torso & helmet
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 8;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-14, -8);
-      ctx.lineTo(-4, -34);
-      ctx.lineTo(16, -24);
-      ctx.stroke();
-
-      // Helmet
-      ctx.fillStyle = '#f97316';
-      ctx.beginPath();
-      ctx.arc(-1, -44, 13, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(4, -48, 10, 6);
-
-      ctx.restore();
-    }
-
-    function render() {
-      const w = window.innerWidth;
-      const h = window.innerHeight;
-      const st = STAGES[currentStage];
-
-      // Sky gradient
-      const sky = ctx.createLinearGradient(0, 0, 0, h * 0.65);
-      sky.addColorStop(0, st.skyTop);
-      sky.addColorStop(0.55, st.skyMid);
-      sky.addColorStop(1, st.skyBot);
-      ctx.fillStyle = sky;
-      ctx.fillRect(0, 0, w, h);
-
-      // Sun
-      ctx.fillStyle = currentStage === 2 ? '#fde047' : 'rgba(255,255,255,0.85)';
-      ctx.beginPath();
-      ctx.arc(w * 0.72, h * 0.18, 46, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Camera offset
-      const camX = bike.x - w * 0.30;
-      const groundScreenBase = h * 0.72;
-      const camY = terrainHeight(bike.x, currentStage) - groundScreenBase + 130;
-
-      // Distant sea strip
-      const seaY = h * 0.50;
-      const seaGrad = ctx.createLinearGradient(0, seaY, 0, seaY + 95);
-      seaGrad.addColorStop(0, st.seaTop);
-      seaGrad.addColorStop(1, st.seaBot);
-      ctx.fillStyle = seaGrad;
-      ctx.fillRect(0, seaY, w, 95);
-
-      // Parallax background dunes
-      ctx.fillStyle = st.hillColor;
-      ctx.beginPath();
-      ctx.moveTo(0, h);
-      for (let sx = 0; sx <= w; sx += 24) {
-        const wx = sx + camX * 0.35;
-        const hy = seaY + 26 + Math.sin(wx * 0.0025) * 34;
-        ctx.lineTo(sx, hy);
       }
-      ctx.lineTo(w, h);
-      ctx.closePath();
-      ctx.fill();
 
-      // World space
-      ctx.save();
-      ctx.translate(-camX, -camY);
-
-      // Back palms
-      palms.forEach(p => {
-        if (p.layer === 0 && p.x > camX - 180 && p.x < camX + w + 180) {
-          drawPalm(p.x, terrainHeight(p.x, currentStage) + 12, p.scale, p.lean);
+const bikeImg = new Image(); bikeImg.src = 'img1.png';
+      const wheelImg = new Image(); wheelImg.src = 'img2.png';
+      function drawMotocrossBikeAndRider() {
+        ctx.save();
+        ctx.translate(bike.x, bike.y); ctx.rotate(bike.angle); ctx.translate(0, -2.8); ctx.scale(1.4, 1.4);
+        for (const x of [-30, 30]) {
+          ctx.save(); ctx.translate(x, 12 - ((x < 0 ? bike.compR : bike.compF) || 0) / 1.4); ctx.rotate(bike.wheelRot); ctx.drawImage(wheelImg, -18, -18, 36, 36); ctx.restore();
         }
-      });
-
-      // Finish arch
-      const finishX = st.length - 120;
-      const finishY = terrainHeight(finishX, currentStage);
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(finishX - 6, finishY - 170, 12, 170);
-      ctx.fillStyle = '#f97316';
-      ctx.fillRect(finishX - 42, finishY - 182, 84, 24);
-      ctx.fillStyle = '#fff';
-      ctx.font = '900 13px Cairo, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('FINISH', finishX, finishY - 165);
-
-      // Foreground Sand Terrain
-      const sandGrad = ctx.createLinearGradient(0, camY + h * 0.45, 0, camY + h + 260);
-      sandGrad.addColorStop(0, st.sandTop);
-      sandGrad.addColorStop(0.35, st.sandMid);
-      sandGrad.addColorStop(1, st.sandBot);
-
-      ctx.beginPath();
-      const startWorldX = Math.floor(camX / 16) * 16 - 32;
-      const endWorldX = camX + w + 64;
-      ctx.moveTo(startWorldX, camY + h + 400);
-      for (let wx = startWorldX; wx <= endWorldX; wx += 16) {
-        ctx.lineTo(wx, terrainHeight(wx, currentStage) + 20);
+        ctx.drawImage(drawImg || bikeImg, -50, -52, 100, 80);
+        ctx.restore();
       }
-      ctx.lineTo(endWorldX, camY + h + 400);
-      ctx.closePath();
-      ctx.fillStyle = sandGrad;
-      ctx.fill();
-
-      // Sand crest highlight
-      ctx.beginPath();
-      for (let wx = startWorldX; wx <= endWorldX; wx += 16) {
-        const wy = terrainHeight(wx, currentStage) + 20;
-        if (wx === startWorldX) ctx.moveTo(wx, wy);
-        else ctx.lineTo(wx, wy);
+      const BIKES = [
+        { name: 'البرتقالية 117', price: 0, power: 1, speed: 1, tilt: 1 },
+        { name: 'الحمراء', price: 400, power: 1.12, speed: 1.08, tilt: 1 },
+        { name: 'الخضراء', price: 900, power: 1.05, speed: 1.05, tilt: 1.3 },
+        { name: 'الذهبية', price: 1600, power: 1.22, speed: 1.18, tilt: 1.15 }
+      ];
+      const SKINS = [null, 'img3.png', 'img4.png', 'img5.png'];
+      let save = { coins: 0, open: 1, bikes: [0], bike: 0 };
+      try { save = Object.assign(save, JSON.parse(localStorage.getItem('pita117_save'))); } catch (e) {}
+      const persist = () => { try { localStorage.setItem('pita117_save', JSON.stringify(save)); } catch (e) {} };
+      let airT = 0, orange;
+      function setSkin() { orange = orange || bikeImg.src; bikeImg.src = SKINS[save.bike] || orange; }
+      let race = false, rivals = [], drawImg = null;
+      const rivalImg = [1, 2, 3].map(i => { const m = new Image(); m.src = SKINS[i]; return m; });
+      const place = () => 1 + rivals.filter(r => r.done !== null || r.x > bike.x).length;
+      function moveRivals(dt) {
+        for (const r of rivals) {
+          if (r.done !== null) continue;
+          const target = r.speed * (1 + Math.sin(getTerrainSlope(r.x)) * 0.35) * (r.x > bike.x + 500 ? 0.9 : 1);
+          r.v += (target - r.v) * Math.min(1, dt * 1.6); r.x += r.v * dt; r.rot += r.v * dt / WHEEL_R;
+          if (r.x >= finishX) r.done = elapsedTime;
+        }
       }
-      ctx.strokeStyle = '#fffbeb';
-      ctx.lineWidth = 4;
-      ctx.stroke();
+      function drawRivals() {
+        const keep = { ...bike };
+        rivals.forEach((r, i) => {
+          Object.assign(bike, { x: r.x, y: getTerrainY(r.x) - 38, angle: getTerrainSlope(r.x), wheelRot: r.rot, compR: 8, compF: 8 });
+          drawImg = rivalImg[i]; ctx.save(); ctx.globalAlpha = 0.85; drawMotocrossBikeAndRider(); ctx.restore();
+        });
+        drawImg = null; Object.assign(bike, keep);
+      }
+      function buildMenu() {
+        const grid = document.getElementById('stageGrid');
+        grid.innerHTML = '';
+        const add = (label, active, onclick) => {
+          const b = document.createElement('button');
+          b.className = 'stage-btn' + (active ? ' active' : ''); b.innerHTML = label; b.onclick = onclick; grid.appendChild(b);
+        };
+        const info = document.createElement('div');
+        info.style.cssText = 'grid-column:1/-1;font-weight:900'; info.textContent = '🪙 ' + save.coins; grid.appendChild(info);
+        add('⏱️ ضد الوقت', !race, () => { race = false; buildMenu(); });
+        add('🏁 سباق', race, () => { race = true; buildMenu(); });
+        STAGES.forEach((st, i) => {
+          const locked = i >= save.open, price = 300 * i;
+          add((locked ? '🔒 ' : '') + st.name + (locked ? '<br>🪙 ' + price : ''), i === stageIndex, () => {
+            if (locked) { if (i !== save.open || save.coins < price) return; save.coins -= price; save.open++; persist(); }
+            stageIndex = i; buildMenu();
+          });
+        });
+        BIKES.forEach((m, i) => {
+          const owned = save.bikes.includes(i);
+          add('🏍️ ' + m.name + (owned ? '' : '<br>🔒 🪙 ' + m.price), i === save.bike, () => {
+            if (!owned) { if (save.coins < m.price) return; save.coins -= m.price; save.bikes.push(i); }
+            save.bike = i; persist(); setSkin(); buildMenu();
+          });
+        });
+      }
 
-      // Bike
-      drawBike();
+      // Main loop
+      let lastTime = 0;
+      function loop(ts) {
+        const dt = Math.min(0.033, (ts - lastTime) / 1000 || 0.016);
+        lastTime = ts;
+        update(dt);
+        draw();
+        requestAnimationFrame(loop);
+      }
 
-      // Sand particles
-      particles.forEach(p => {
-        ctx.globalAlpha = Math.max(0, p.life);
-        ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      ctx.globalAlpha = 1;
-
-      // Floating texts
-      floatingTexts.forEach(f => {
-        ctx.globalAlpha = Math.max(0, f.life);
-        ctx.fillStyle = '#fff';
-        ctx.strokeStyle = '#ea580c';
-        ctx.lineWidth = 4;
-        ctx.font = '900 22px Cairo, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.strokeText(f.text, f.x, f.y);
-        ctx.fillText(f.text, f.x, f.y);
-      });
-      ctx.globalAlpha = 1;
-
-      ctx.restore();
-    }
-
-    function loop(now) {
-      const dt = Math.min(0.033, (now - lastTime) / 1000);
-      lastTime = now;
-      update(dt);
-      render();
-      requestAnimationFrame(loop);
-    }
-    requestAnimationFrame(loop);
+      window.onload = () => {
+        setSkin(); buildMenu();
+        startOverlay.style.overflowY = 'auto'; startOverlay.style.alignItems = 'safe center';
+        buildStageDecor();
+        camera.x = -width * 0.08;
+        camera.y = getTerrainY(180) - height * 0.65;
+        requestAnimationFrame(loop);
+      };
+    })();
   </script>
 </body>
 </html>
